@@ -7,7 +7,7 @@ dj-database-url>=2.3,<2.4
 psycopg[binary]>=3.2,<3.3
 celery[redis]>=5.4,<5.5
 django-celery-beat>=2.7,<2.8
-redis>=5.2,<5.3
+redis>=6.1,<6.2
 
 # Admin UI
 django-unfold>=0.49,<0.50
@@ -19,6 +19,7 @@ Pillow>=11.0,<11.1
 
 # Security / utils
 django-ratelimit>=4.1,<4.2
+django-otp>=1.5,<1.6
 
 # PDF watermark (ADR-0004): pypdf merges pages, reportlab draws the buyer line.
 # https://github.com/py-pdf/pypdf  https://github.com/MrBitBucket/reportlab

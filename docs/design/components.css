@@ -56,7 +56,7 @@ p { margin: 0 0 var(--space-4); }
   font-family: var(--font-heading); font-size: 1.5rem; font-weight: var(--weight-bold);
   text-decoration: none; letter-spacing: 0.01em;
 }
-.logo span { color: var(--color-accent); }
+.logo span, .logo em { color: var(--color-accent); font-style: italic; }
 .header__nav { display: none; gap: var(--space-6); }
 .header__nav a { text-decoration: none; font-weight: var(--weight-medium); padding: var(--space-2) 0; }
 .header__nav a:hover, .header__nav a[aria-current="page"] { color: var(--color-accent); }
@@ -408,4 +408,3 @@ p { margin: 0 0 var(--space-4); }
 .ph--5 { background: linear-gradient(135deg, #E3D5D0, #C7ACA3); }
 .ph--6 { background: linear-gradient(135deg, #EDE4D6, #D4C2A8); }
 .mock-label { font-family: var(--font-body); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.1em; color: var(--color-text-muted); margin: var(--space-8) 0 var(--space-3); }
-

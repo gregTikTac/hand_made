@@ -16,6 +16,8 @@ htmlcov/
 /staticfiles/
 *.sqlite3
 test_db.sqlite3
+/backups/
+/chrome-headless-shell/
 
 # Secrets / env
 .env

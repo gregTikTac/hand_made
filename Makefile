@@ -1,4 +1,4 @@
-.PHONY: up down build migrate shell superuser superuser-env test lint fmt static
+.PHONY: up down build migrate shell superuser superuser-env test lint fmt static backup restore-check prod
 
 up:
 	docker compose up -d
@@ -34,3 +34,14 @@ fmt:
 
 static:
 	docker compose run --rm web python manage.py collectstatic --noinput
+
+backup:
+	./scripts/backup-db.sh
+
+# DUMP=backups/shop-....dump make restore-check
+restore-check:
+	./scripts/restore-check.sh $(DUMP)
+
+# Server only. Skips the dev override (runserver, DEBUG=True) and adds Caddy.
+prod:
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build

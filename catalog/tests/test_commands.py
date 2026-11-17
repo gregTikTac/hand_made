@@ -121,3 +121,68 @@ class TestImportMedia:
     def test_missing_source_is_an_error(self, tmp_path):
         with pytest.raises(CommandError):
             run("import_media", source=str(tmp_path / "nope"))
+
+
+def _write_catalog(root: Path):
+    """Two toys and a combo, plus a sheet slug that only matches after the alias."""
+    sheet = (
+        "папка;название;цена;комбо;высота_см;длина_см;видео;как_вяжется;одежда;описание\n"
+        "lis;Мастер-класс «Лис»;450;нет;20;;1;Цельновязаный;да;Подробный мастер-класс лиса\n"
+        "tom;Мастер-класс «Том»;380;нет;30;;;;нет;Мастер-класс тома\n"
+        "mimi-bibbl;Мастер-класс «Мини»;400;нет;15;;;;нет;Маленький\n"
+        "para;Мастер-класс «Лис и Том»;800;да;;;;нет;Набор\n"
+    )
+    root.mkdir()
+    (root / "products.csv").write_bytes(sheet.encode("cp1251"))
+    for slug, pdf, photos in (
+        ("lis", "МК Лис.pdf", ["02.jpg", "01.jpg"]),
+        ("tom", "МК Том.pdf", ["01.png"]),
+        ("mini-bibbl", "МК Мини.pdf", ["01.ipeg"]),
+        ("para", None, ["01.jpg"]),
+    ):
+        folder = root / slug
+        folder.mkdir()
+        if pdf:
+            (folder / pdf).write_bytes(MINIMAL_PDF)
+        for photo in photos:
+            data = make_image_bytes(fmt="PNG" if photo.endswith(".png") else "JPEG")
+            (folder / photo).write_bytes(data)
+    (root / "para").joinpath("МК Лис.pdf").write_bytes(MINIMAL_PDF)
+    (root / "para").joinpath("МК Том.pdf").write_bytes(MINIMAL_PDF)
+    (root / "lis" / "skip.heic").write_bytes(b"not-heic")
+    (root / "bez-ceny").mkdir()
+    (root / "bez-ceny" / "МК Без цены.pdf").write_bytes(MINIMAL_PDF)
+
+
+class TestImportCatalog:
+    def test_creates_products_links_combo_and_archives_the_rest(self, tmp_path):
+        _write_catalog(tmp_path / "src")
+        leftover = ProductFactory(slug="ezhik-5", title="Мастер-класс «Ёжик 5»")
+        output = run(
+            "import_catalog", source=str(tmp_path / "src"), archive_others=True, overwrite=True
+        )
+        lis = Product.objects.get(slug="lis")
+        assert lis.base_price == 45000
+        assert lis.status == Product.Status.PUBLISHED
+        assert lis.clothing_included is True
+        assert lis.videos_count == 1
+        assert lis.pdf_file and storages["private"].exists(lis.pdf_file.name)
+        assert [image.alt for image in lis.images.order_by("position")] == ["01.jpg", "02.jpg"]
+        assert lis.images.get(is_cover=True).alt == "01.jpg"
+        mini = Product.objects.get(slug="mini-bibbl")
+        assert mini.title == "Мастер-класс «Мини»"
+        assert mini.images.count() == 1
+        combo = Product.objects.get(slug="para")
+        assert combo.is_combo and not combo.pdf_file
+        assert list(
+            combo.combo_items.order_by("position").values_list("item__slug", flat=True)
+        ) == [
+            "lis",
+            "tom",
+        ]
+        assert combo.status == Product.Status.PUBLISHED
+        leftover.refresh_from_db()
+        assert leftover.status == Product.Status.ARCHIVED
+        assert "bez-ceny: папки нет в таблице" in output
+        assert "HEIC" in output
+        assert Product.objects.filter(slug="bez-ceny").count() == 0

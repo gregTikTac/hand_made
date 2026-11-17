@@ -83,8 +83,9 @@ class TestCheckout:
         add(client, product)
         response = checkout(client, product, 45000, marketing="on")
         assert response.status_code == 302
+        assert response.url == reverse("payments:pay")
         order = Order.objects.get()
-        assert order.status == Order.Status.CREATED
+        assert order.status == Order.Status.PENDING
         assert order.email == "buyer@example.com"
         assert order.total == 45000
         assert order.subtotal == 45000
@@ -99,8 +100,9 @@ class TestCheckout:
         assert item.price_source == "base"
         assert order.number.startswith(f"K-{timezone.now().year}-")
         assert client.session["cart"] == []
-        done = client.get(reverse("orders:done"))
-        assert order.number in done.content.decode()
+        pay = client.get(reverse("payments:pay"))
+        assert order.number in pay.content.decode()
+        assert "Оплатить" in pay.content.decode()
 
     def test_marketing_defaults_to_false(self, client):
         product = ProductFactory(base_price=40000)
@@ -156,9 +158,9 @@ class TestTransitions:
         checkout(client, product, product.base_price)
         order = Order.objects.get()
         with pytest.raises(InvalidTransitionError):
-            transition(order, "succeeded")
+            transition(order, "files_sent")
         order.refresh_from_db()
-        assert order.status == Order.Status.CREATED
+        assert order.status == Order.Status.PENDING
 
     def test_numbers_increase(self, client):
         first = ProductFactory()

@@ -1,0 +1,38 @@
+# Production overlay. Do not combine with docker-compose.override.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Copy deploy/production.env.example to .env on the server and set DEBUG=False.
+services:
+  web:
+    environment:
+      DEBUG: "False"
+      SECURE_SSL_REDIRECT: "True"
+    restart: unless-stopped
+
+  worker:
+    restart: unless-stopped
+
+  beat:
+    restart: unless-stopped
+
+  db:
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      SITE_DOMAIN: ${SITE_DOMAIN:?set SITE_DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:

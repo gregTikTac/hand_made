@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load shop %}
+
+{% block title %}Оплата {{ order.number }} — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-bottom:var(--space-16)">
+  <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Оплата</span></nav>
+  <div class="panel" style="max-width:36rem">
+    <h1 class="h2">Оплата заказа {{ order.number }}</h1>
+    <p>К оплате {{ order.total|rub }}. Письмо со ссылкой на PDF уйдёт на {{ order.email }}.</p>
+    <p class="muted">Это тестовая оплата стенда: деньги не списываются. Нажмите кнопку, и заказ станет оплаченным.</p>
+    <form method="post">
+      {% csrf_token %}
+      <button class="btn btn--block" type="submit" name="action" value="pay">Оплатить</button>
+      <button class="btn btn--secondary btn--block" type="submit" name="action" value="cancel" style="margin-top:var(--space-3)">Отменить</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

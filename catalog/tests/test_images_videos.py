@@ -33,6 +33,12 @@ class TestImages:
         assert not storage.exists(f"{image.image.name}.720.webp")
         assert "720w" not in image.srcset
 
+    def test_srcset_skips_a_variant_that_was_not_written(self):
+        image = ProductImageFactory(image=ContentFile(make_image_bytes(1200, 1500), name="big.jpg"))
+        storages["default"].delete(f"{image.image.name}.360.webp")
+        assert "360w" not in image.srcset
+        assert "720w" in image.srcset
+
     def test_png_with_alpha_is_converted(self):
         buffer = BytesIO()
         Image.new("RGBA", (400, 500), (255, 0, 0, 128)).save(buffer, format="PNG")

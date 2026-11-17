@@ -1,0 +1,6 @@
+# TLS is automatic when SITE_DOMAIN is a public name that points at this host.
+# Caddy asks Let's Encrypt and renews the certificate itself.
+{$SITE_DOMAIN} {
+	encode gzip zstd
+	reverse_proxy web:8000
+}

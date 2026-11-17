@@ -30,6 +30,16 @@ convention = "google"
 quote-style = "double"
 indent-style = "space"
 
+[tool.coverage.run]
+source = ["."]
+omit = ["*/migrations/*", "*/tests/*", "*/.venv/*", "*/test_*.py"]
+
+[tool.coverage.report]
+include = ["payments/*", "orders/*", "delivery/*", "catalog/pricing.py"]
+omit = ["*/migrations/*", "*/tests/*"]
+fail_under = 90
+show_missing = true
+
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings_test"
 python_files = ["tests.py", "test_*.py", "*_tests.py"]

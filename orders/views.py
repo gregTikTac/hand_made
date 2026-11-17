@@ -126,7 +126,10 @@ def checkout(request):
 
     cart.clear(request.session)
     request.session[LAST_ORDER_SESSION_KEY] = str(order.pk)
-    return redirect("orders:done")
+    from payments.services import start_payment
+
+    start_payment(order)
+    return redirect("payments:pay")
 
 
 def done(request):

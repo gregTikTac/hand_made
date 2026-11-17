@@ -70,10 +70,17 @@ def delete_variants(field_file, original_width: int | None = None) -> None:
 
 
 def srcset(field_file, original_width: int | None) -> str:
-    """``srcset`` string for the generated webp variants."""
-    if not field_file or not original_width:
+    """``srcset`` of the webp variants that actually exist. A missing file is omitted.
+
+    A browser that understands webp uses only the ``<source>`` and does not fall
+    back to the jpeg when every address in that source is a 404.
+    """
+    if not field_file or not original_width or not getattr(field_file, "name", ""):
         return ""
-    return ", ".join(
-        f"{field_file.storage.url(variant_name(field_file.name, width))} {width}w"
-        for width in variant_widths(original_width)
-    )
+    parts = []
+    for width in variant_widths(original_width):
+        name = variant_name(field_file.name, width)
+        if not field_file.storage.exists(name):
+            continue
+        parts.append(f"{field_file.storage.url(name)} {width}w")
+    return ", ".join(parts)

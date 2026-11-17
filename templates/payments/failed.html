@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Оплата отменена — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-bottom:var(--space-16)">
+  <div class="panel" style="max-width:36rem">
+    <h1 class="h2">Оплата не прошла</h1>
+    <p>Заказ {% if order %}{{ order.number }} {% endif %}не оплачен. Деньги не списывались. Можно вернуться в каталог и оформить его ещё раз.</p>
+    <a class="btn" href="{% url 'catalog:list' %}">В каталог</a>
+  </div>
+</div>
+{% endblock %}

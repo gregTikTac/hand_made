@@ -29,4 +29,14 @@ jobs:
       - name: Migrations are up to date
         run: python manage.py makemigrations --check --dry-run
       - name: Tests
-        run: pytest
+        run: coverage run -m pytest
+      - name: Coverage of pricing, orders, payments and delivery
+        run: coverage report
+      - name: Production settings check
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings
+          DEBUG: "False"
+          SECRET_KEY: ci-secret-key-not-used-in-production-but-long-enough
+          ALLOWED_HOSTS: example.com
+          DATABASE_URL: sqlite:////tmp/ci-check.sqlite3
+        run: python manage.py check --deploy

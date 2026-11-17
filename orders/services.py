@@ -25,6 +25,7 @@ TRANSITIONS = {
     ("pending", "succeeded"): Order.Status.PAID,
     ("pending", "canceled"): Order.Status.CANCELED,
     ("pending", "timeout"): Order.Status.EXPIRED,
+    ("pending", "mismatch"): Order.Status.NEEDS_REVIEW,
     ("paid", "files_sent"): Order.Status.FULFILLED,
     ("paid", "preorder"): Order.Status.AWAITING_RELEASE,
     ("paid", "refund"): Order.Status.REFUNDED,
