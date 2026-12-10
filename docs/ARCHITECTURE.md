@@ -192,7 +192,7 @@ created ──pay──▶ pending ──webhook succeeded──▶ paid ──f
 - CSRF на всех формах; HTMX передаёт токен через `hx-headers`.
 - Rate limiting (django-ratelimit + Redis): чекаут, «не пришло письмо», скачивание, вход в админку.
 - Webhooks: подпись / IP-allowlist + перепроверка статуса через API провайдера; только POST.
-- Админка: нестандартный URL, 2FA (django-otp), HTTPS + HSTS, `SECURE_*` настройки.
+- Админка: нестандартный URL, вход по логину и паролю без 2FA (ADR-0007), HTTPS + HSTS, `SECURE_*` настройки.
 - Секреты: `.env` на сервере (chmod 600), `.env.example` в репозитории.
 - Бэкапы: ежедневный `pg_dump` → отдельный бакет, хранение 14 дневных + 8 недельных; ежемесячная проверка восстановления; versioning PDF-бакета.
 - Логи: JSON в stdout, Sentry/GlitchTip для ошибок.

@@ -62,3 +62,33 @@ class AdminTestCase(TestCase):
 
     def test_home_url_resolves(self):
         self.assertEqual(reverse("home"), "/")
+
+
+class AdminLoginTestCase(TestCase):
+    """Staff sign in with login and password only (ADR-0007): no one-time code."""
+
+    def test_login_page_has_no_code_field(self):
+        response = self.client.get(reverse("admin:login"))
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "otp_token")
+        self.assertNotContains(response, "Код из приложения")
+
+    def test_staff_signs_in_with_password(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_superuser("owner", "o@example.com", "long-password-1")
+        response = self.client.post(
+            reverse("admin:login"),
+            {"username": "owner", "password": "long-password-1", "next": f"/{settings.ADMIN_URL}"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get(f"/{settings.ADMIN_URL}").status_code, 200)
+
+    def test_wrong_password_is_refused(self):
+        from django.contrib.auth import get_user_model
+
+        get_user_model().objects.create_superuser("owner", "o@example.com", "long-password-1")
+        response = self.client.post(
+            reverse("admin:login"), {"username": "owner", "password": "wrong-password"}
+        )
+        self.assertEqual(response.status_code, 200)
