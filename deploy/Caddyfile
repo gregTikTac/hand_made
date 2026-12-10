@@ -2,5 +2,16 @@
 # Caddy asks Let's Encrypt and renews the certificate itself.
 {$SITE_DOMAIN} {
 	encode gzip zstd
-	reverse_proxy web:8000
+
+	# Public photos (DEBUG=False: Django does not serve /media/).
+	# Only ./media is mounted into Caddy. private_media (PDF) is never exposed here.
+	handle /media/* {
+		root * /srv
+		header Cache-Control "public, max-age=2592000"
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
 }

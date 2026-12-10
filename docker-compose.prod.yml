@@ -6,6 +6,19 @@ services:
     environment:
       DEBUG: "False"
       SECURE_SSL_REDIRECT: "True"
+    ports: !reset []
+    # With DEBUG=False the dev healthcheck gets 400 (Host "localhost" is not in
+    # ALLOWED_HOSTS) or a redirect to https. Send the public host and the proxy header.
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os, urllib.request; urllib.request.urlopen(urllib.request.Request('http://localhost:8000/', headers={'Host': os.environ['SITE_DOMAIN'], 'X-Forwarded-Proto': 'https'}))"
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
     restart: unless-stopped
 
   worker:
@@ -17,6 +30,10 @@ services:
   db:
     restart: unless-stopped
 
+  # Mailpit is a dev-only mailbox; production sends through a real SMTP provider.
+  mailpit:
+    profiles: ["disabled"]
+
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -27,6 +44,7 @@ services:
       - "443:443"
     volumes:
       - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./media:/srv/media:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
