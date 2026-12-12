@@ -5,9 +5,14 @@ dj-database-url>=2.3,<2.4
 
 # Database / cache / task queue
 psycopg[binary]>=3.2,<3.3
-celery[redis]>=5.4,<5.5
+celery[redis]>=5.6,<5.7
 django-celery-beat>=2.7,<2.8
-redis>=4.5.2,<6.0
+# kombu's Redis transport has a *runtime* check requiring redis-py>=6.1.0
+# (kombu/transport/redis.py), stricter than what older celery[redis]==5.4.x's
+# metadata (redis<6.0) allowed. celery>=5.6 raised its own kombu floor enough
+# that this pair resolves cleanly; a <6.0 cap on redis here would break the
+# worker at runtime (kombu.exceptions.VersionMismatch).
+redis>=6.1.0
 
 # Admin UI
 django-unfold>=0.49,<0.50
