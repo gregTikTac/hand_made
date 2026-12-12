@@ -10,6 +10,7 @@ import logging
 import uuid
 from datetime import timedelta
 
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -23,6 +24,12 @@ from payments.providers.yookassa import get_payment_provider
 logger = logging.getLogger(__name__)
 
 PAYMENT_MINUTES = 60
+
+# A paid order whose letter has not gone out after this long is queued again, and we stop
+# trying after the give-up window (the admin "resend" action is the manual fallback).
+UNSENT_GRACE_MINUTES = 5
+UNSENT_GIVE_UP_HOURS = 24
+REQUEUE_COOLDOWN_SECONDS = 600
 
 # YooKassa payment.status -> our Payment.Status. "waiting_for_capture" cannot happen
 # here because every payment is created with capture=True.
@@ -166,12 +173,85 @@ def handle_webhook(body: bytes) -> Payment:
     )
 
 
+def sync_payment(payment: Payment) -> Payment:
+    """Ask the provider for the payment's real status and apply it (same path as a webhook).
+
+    This is the safety net for a webhook that never arrives (URL not set in the YooKassa
+    cabinet, our server briefly down, ...). It never raises: a provider outage just leaves
+    the payment pending for the next sweep. Safe to call any number of times.
+    """
+    if payment.status != Payment.Status.PENDING or not payment.provider_payment_id:
+        return payment
+    try:
+        status = get_payment_provider().get_payment(payment.provider_payment_id)
+    except PaymentProviderError as exc:
+        logger.warning(
+            "Payment status sync failed",
+            extra={"payment_id": payment.provider_payment_id, "error": str(exc)},
+        )
+        return payment
+    if status.status not in _STATUS_MAP:
+        return payment  # still pending at the provider
+    try:
+        return mark_result(
+            payment.pk,
+            status=status.status,
+            amount_kopecks=status.amount_kopecks,
+            raw_data=status.raw_data,
+        )
+    except PaymentError:
+        logger.exception("Payment status sync could not be applied")
+        return payment
+
+
+def sync_order_payments(order: Order) -> Order:
+    """Sync every still-pending payment of ``order``, then return the fresh order."""
+    for payment in order.payments.filter(status=Payment.Status.PENDING):
+        sync_payment(payment)
+    order.refresh_from_db()
+    return order
+
+
+def reconcile_payments() -> dict[str, int]:
+    """Periodic sweep: confirm pending payments and re-queue letters that did not go out.
+
+    Returns counts for the task log: ``{"synced": n, "requeued": m}``.
+    """
+    synced = 0
+    for payment in Payment.objects.filter(status=Payment.Status.PENDING).iterator():
+        if sync_payment(payment).status != Payment.Status.PENDING:
+            synced += 1
+
+    # A paid order stays in ``paid`` until the letter really went out (issue_paid_order moves
+    # it on). If the broker or SMTP was down, queue it again; the dedup key makes it safe.
+    now = timezone.now()
+    stuck = Order.objects.filter(
+        status=Order.Status.PAID,
+        paid_at__lt=now - timedelta(minutes=UNSENT_GRACE_MINUTES),
+        paid_at__gt=now - timedelta(hours=UNSENT_GIVE_UP_HOURS),
+    )
+    requeued = 0
+    for order in stuck.iterator():
+        # Each attempt stamps fresh PDF copies, so retry at most every REQUEUE_COOLDOWN_SECONDS.
+        if not cache.add(f"requeue-letter:{order.pk}", 1, timeout=REQUEUE_COOLDOWN_SECONDS):
+            continue
+        send_order_files.delay(str(order.pk))
+        requeued += 1
+    return {"synced": synced, "requeued": requeued}
+
+
 def expire_pending() -> int:
-    """Unpaid orders older than an hour become expired."""
+    """Unpaid orders older than an hour become expired.
+
+    Before giving up on an order, ask the provider once more: a customer who paid at the
+    last minute must not lose the order just because the webhook was missed.
+    """
     cutoff = timezone.now() - timedelta(minutes=PAYMENT_MINUTES)
     count = 0
     pending = Order.objects.filter(status=Order.Status.PENDING, created_at__lt=cutoff)
     for order in pending.iterator():
+        for payment in order.payments.filter(status=Payment.Status.PENDING):
+            sync_payment(payment)
         with transaction.atomic():
             locked = Order.objects.select_for_update().get(pk=order.pk)
             if locked.status != Order.Status.PENDING:

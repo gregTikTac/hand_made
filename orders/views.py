@@ -137,10 +137,32 @@ def checkout(request):
 
 
 def done(request):
+    """Where YooKassa sends the customer back. Shows the real state of the order.
+
+    The webhook may be late or missing, so a still-unpaid order is checked against the
+    provider right here (same safe path as the webhook: status comes from the API).
+    """
     from orders.models import Order
+    from payments.services import sync_order_payments
 
     order_id = request.session.get(LAST_ORDER_SESSION_KEY)
     order = Order.objects.filter(pk=order_id).first() if order_id else None
     if order is None:
         return redirect("orders:cart")
-    return render(request, "orders/done.html", {"order": order})
+    if order.status == Order.Status.PENDING:
+        order = sync_order_payments(order)
+
+    paid_states = {
+        Order.Status.PAID,
+        Order.Status.FULFILLED,
+        Order.Status.AWAITING_RELEASE,
+    }
+    return render(
+        request,
+        "orders/done.html",
+        {
+            "order": order,
+            "is_paid": order.status in paid_states,
+            "is_waiting": order.status in {Order.Status.CREATED, Order.Status.PENDING},
+        },
+    )

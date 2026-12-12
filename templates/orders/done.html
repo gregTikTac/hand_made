@@ -7,9 +7,19 @@
 <div class="container" style="padding-bottom:var(--space-16)">
   <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Заказ</span></nav>
   <div class="panel" style="max-width:36rem">
+    {% if is_paid %}
     <h1 class="h2">Заказ {{ order.number }} оплачен</h1>
     <p>Письмо со ссылкой на PDF уходит на {{ order.email }}. К оплате было {{ order.total|rub }}.</p>
-    <p class="muted">Если письма нет, откройте «Не пришло письмо?» и укажите этот же адрес. Ссылка живёт 30 дней, скачать файл можно 5 раз.</p>
+    <p class="muted">Если письма нет, проверьте папку «Спам» или откройте «Не пришло письмо?» и укажите этот же адрес. Ссылка живёт 30 дней, скачать файл можно 5 раз.</p>
+    {% elif is_waiting %}
+    <h1 class="h2">Ждём подтверждения оплаты</h1>
+    <p>Заказ {{ order.number }}. Банк ещё не подтвердил платёж. Обычно это занимает меньше минуты, страница обновится сама.</p>
+    <p class="muted">Если деньги списались, письмо со ссылкой придёт на {{ order.email }} в течение нескольких минут, даже если вы закроете эту страницу.</p>
+    <meta http-equiv="refresh" content="10">
+    {% else %}
+    <h1 class="h2">Заказ {{ order.number }} не оплачен</h1>
+    <p>Деньги не списывались. Можно вернуться в каталог и оформить заказ ещё раз.</p>
+    {% endif %}
     <a class="btn" href="{% url 'catalog:list' %}">Вернуться в каталог</a>
   </div>
 </div>

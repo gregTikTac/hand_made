@@ -121,6 +121,11 @@ CELERY_BEAT_SCHEDULE = {
         "task": "payments.tasks.expire_unpaid_orders",
         "schedule": 300.0,
     },
+    # Safety net when a YooKassa webhook is missed: confirm payments, re-send letters.
+    "reconcile-payments": {
+        "task": "payments.tasks.reconcile_payments",
+        "schedule": 60.0,
+    },
 }
 
 AUTH_PASSWORD_VALIDATORS = [

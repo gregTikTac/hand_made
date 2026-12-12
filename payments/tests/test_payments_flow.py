@@ -26,9 +26,12 @@ from payments.services import (
     expire_pending,
     handle_webhook,
     mark_result,
+    reconcile_payments,
     start_payment,
+    sync_payment,
 )
 from payments.tasks import expire_unpaid_orders
+from payments.tasks import reconcile_payments as reconcile_payments_task
 
 pytestmark = pytest.mark.django_db
 
@@ -280,3 +283,134 @@ def test_pending_order_expires_after_an_hour():
     assert payment.status == Payment.Status.CANCELED
     assert expire_pending() == 0
     assert expire_unpaid_orders() == 0
+
+
+# ---------------------------------------------------------------------------
+# Safety net for a missed webhook: sync on return, periodic sweep, expiry re-check.
+# ---------------------------------------------------------------------------
+
+
+def _provider_says(status, amount):
+    return patch(
+        "payments.services.get_payment_provider",
+        return_value=type(
+            "P",
+            (),
+            {
+                "get_payment": lambda self, pid: PaymentStatus(
+                    status=status, amount_kopecks=amount, raw_data={"status": status}
+                )
+            },
+        )(),
+    )
+
+
+def test_sync_payment_pays_the_order_without_a_webhook():
+    payment = _pending_payment()
+    with _provider_says("succeeded", payment.amount):
+        result = sync_payment(payment)
+    assert result.status == Payment.Status.SUCCEEDED
+    payment.order.refresh_from_db()
+    assert payment.order.status == Order.Status.FULFILLED
+    assert len(mail.outbox) == 1
+
+
+def test_sync_payment_leaves_a_still_pending_payment_alone():
+    payment = _pending_payment()
+    with _provider_says("pending", payment.amount):
+        result = sync_payment(payment)
+    assert result.status == Payment.Status.PENDING
+    assert mail.outbox == []
+
+
+def test_sync_payment_swallows_a_provider_outage():
+    payment = _pending_payment()
+    with patch("payments.services.get_payment_provider") as get_provider:
+        get_provider.return_value.get_payment.side_effect = PaymentProviderError("down")
+        result = sync_payment(payment)
+    assert result.status == Payment.Status.PENDING
+
+
+def test_sync_payment_with_a_wrong_amount_flags_the_order_not_pays_it():
+    payment = _pending_payment()
+    with _provider_says("succeeded", 1):
+        sync_payment(payment)
+    payment.order.refresh_from_db()
+    assert payment.order.status == Order.Status.NEEDS_REVIEW
+    assert mail.outbox == []
+
+
+def test_done_page_confirms_a_payment_whose_webhook_never_came(client):
+    payment = _pending_payment()
+    session = client.session
+    session["last_order_id"] = str(payment.order_id)
+    session.save()
+    with _provider_says("succeeded", payment.amount):
+        response = client.get(reverse("orders:done"))
+    assert response.status_code == 200
+    assert "оплачен" in response.content.decode()
+    assert len(mail.outbox) == 1
+
+
+def test_done_page_says_waiting_while_the_bank_has_not_confirmed(client):
+    payment = _pending_payment()
+    session = client.session
+    session["last_order_id"] = str(payment.order_id)
+    session.save()
+    with _provider_says("pending", payment.amount):
+        response = client.get(reverse("orders:done"))
+    body = response.content.decode()
+    assert "Ждём подтверждения" in body
+    assert "Заказ " + payment.order.number + " оплачен" not in body
+    assert mail.outbox == []
+
+
+def test_done_page_does_not_claim_payment_for_a_canceled_order(client):
+    payment = _pending_payment()
+    session = client.session
+    session["last_order_id"] = str(payment.order_id)
+    session.save()
+    with _provider_says("canceled", payment.amount):
+        response = client.get(reverse("orders:done"))
+    assert "не оплачен" in response.content.decode()
+
+
+def test_reconcile_confirms_pending_payments_and_is_idempotent():
+    payment = _pending_payment()
+    with _provider_says("succeeded", payment.amount):
+        assert reconcile_payments()["synced"] == 1
+        assert reconcile_payments_task()["synced"] == 0
+    assert len(mail.outbox) == 1
+
+
+def test_reconcile_requeues_a_paid_order_whose_letter_never_went_out():
+    payment = _pending_payment()
+    order = payment.order
+    with patch("payments.services.send_order_files") as send:
+        mark_result(payment.pk, status="succeeded", amount_kopecks=payment.amount)
+        send.delay.assert_called_once()
+    order.refresh_from_db()
+    assert order.status == Order.Status.PAID  # letter never went out
+    Order.objects.filter(pk=order.pk).update(paid_at=timezone.now() - timedelta(minutes=10))
+    result = reconcile_payments()
+    assert result["requeued"] == 1
+    order.refresh_from_db()
+    assert order.status == Order.Status.FULFILLED
+    assert len(mail.outbox) == 1
+    assert reconcile_payments()["requeued"] == 0
+
+
+def test_reconcile_ignores_a_freshly_paid_order():
+    payment = _pending_payment()
+    with patch("payments.services.send_order_files"):
+        mark_result(payment.pk, status="succeeded", amount_kopecks=payment.amount)
+    assert reconcile_payments()["requeued"] == 0
+
+
+def test_expiry_rechecks_the_provider_before_giving_up():
+    payment = _pending_payment()
+    Order.objects.filter(pk=payment.order_id).update(created_at=timezone.now() - timedelta(hours=2))
+    with _provider_says("succeeded", payment.amount):
+        assert expire_pending() == 0
+    payment.order.refresh_from_db()
+    assert payment.order.status == Order.Status.FULFILLED
