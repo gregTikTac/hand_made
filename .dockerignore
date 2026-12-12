@@ -1,0 +1,34 @@
+# Keep the build context (and the three images web/worker/beat) small.
+# User uploads and PDFs are bind-mounted at runtime (".:/app" in docker-compose.yml),
+# so baking them into every image only wastes disk.
+media/
+private_media/
+test_private_media/
+staticfiles/
+backups/
+content/
+demo_pix/
+chrome-headless-shell/
+*.pdf
+
+# Never ship secrets or VCS data inside an image.
+.env
+.env.*
+!.env.example
+.git/
+.github/
+
+# Local tooling caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.sqlite3
+
+# Large local reference material
+docs/brief/ChatExport_2026-10-29/
