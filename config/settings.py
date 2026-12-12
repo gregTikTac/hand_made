@@ -105,7 +105,12 @@ CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=REDIS_URL)
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
-LOCAL_PAYMENT_SECRET = env("LOCAL_PAYMENT_SECRET", default="local-dev-secret")
+# Payment provider configuration. YooKassa's shop API has no HMAC webhook secret —
+# webhooks are only used to learn which payment id to re-check via the API (see
+# payments/services.py::handle_webhook and ARCHITECTURE.md §4).
+PAYMENT_PROVIDER = env("PAYMENT_PROVIDER", default="mock")
+YOOKASSA_SHOP_ID = env("YOOKASSA_SHOP_ID", default="")
+YOOKASSA_API_KEY = env("YOOKASSA_API_KEY", default="")
 
 CELERY_BEAT_SCHEDULE = {
     "tick-preorders": {

@@ -27,3 +27,10 @@ CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 SECURE_SSL_REDIRECT = False
 SITE_URL = "http://testserver"
+
+# Tests must never hit the real YooKassa API, even if a developer's .env has live
+# credentials loaded. Individual tests override these via the `settings` fixture
+# when they specifically want to exercise the YooKassaProvider adapter.
+PAYMENT_PROVIDER = "mock"
+YOOKASSA_SHOP_ID = ""
+YOOKASSA_API_KEY = ""

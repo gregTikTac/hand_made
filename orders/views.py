@@ -126,9 +126,13 @@ def checkout(request):
 
     cart.clear(request.session)
     request.session[LAST_ORDER_SESSION_KEY] = str(order.pk)
-    from payments.services import start_payment
+    from contextlib import suppress
 
-    start_payment(order)
+    from payments.services import PaymentError, start_payment
+
+    with suppress(PaymentError):
+        # The /pay/ page retries and shows a friendly error if it still fails.
+        start_payment(order)
     return redirect("payments:pay")
 
 

@@ -7,5 +7,5 @@ app_name = "payments"
 urlpatterns = [
     path("pay/", views.pay, name="pay"),
     path("pay/failed/", views.failed, name="failed"),
-    path("payments/local/notify/", views.notify, name="notify"),
+    path("api/payments/webhook/yookassa/", views.yookassa_webhook, name="yookassa_webhook"),
 ]
