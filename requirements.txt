@@ -26,6 +26,11 @@ Pillow>=11.0,<11.1
 django-ratelimit>=4.1,<4.2
 requests>=2.32,<3.0
 
+# Transactional email over HTTPS API (not SMTP): some hosts block outgoing
+# SMTP ports (25/465/587) to known mail providers. Unisender Go sends mail via
+# a plain HTTPS POST, which works even when SMTP ports are blocked.
+django-anymail[unisender_go]>=11.1,<12
+
 # PDF watermark (ADR-0004): pypdf merges pages, reportlab draws the buyer line.
 # https://github.com/py-pdf/pypdf  https://github.com/MrBitBucket/reportlab
 pypdf>=5.4,<6

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "storages",
     "django_celery_beat",
     "import_export",
+    "anymail",
     # project apps
     "core",
     "catalog",
@@ -194,13 +195,30 @@ if STORAGE_BACKEND == "s3":
     }
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="dev@example.com")
-EMAIL_HOST = env("EMAIL_HOST", default="localhost")
-EMAIL_PORT = env.int("EMAIL_PORT", default=25)
-EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)  # STARTTLS, usually port 587
-EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)  # implicit SSL, usually port 465
-# Empty by default: Mailpit in dev needs no auth. Real SMTP providers require both.
-EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
-EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+
+# Email transport. Two modes:
+#  - SMTP (dev default): talks to Mailpit / a real mailbox over SMTP ports (25/465/587).
+#  - Unisender Go via Anymail (production): sends mail as a plain HTTPS POST, so it
+#    keeps working on hosts whose provider blocks outgoing SMTP ports to known mail
+#    providers (observed on some budget VPS hosts — see ops notes).
+UNISENDER_GO_API_KEY = env("UNISENDER_GO_API_KEY", default="")
+if UNISENDER_GO_API_KEY:
+    EMAIL_BACKEND = "anymail.backends.unisender_go.EmailBackend"
+    ANYMAIL = {
+        "UNISENDER_GO_API_KEY": UNISENDER_GO_API_KEY,
+        "UNISENDER_GO_API_URL": env(
+            "UNISENDER_GO_API_URL",
+            default="https://go1.unisender.ru/ru/transactional/api/v1/",
+        ),
+    }
+else:
+    EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+    EMAIL_PORT = env.int("EMAIL_PORT", default=25)
+    EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=False)  # STARTTLS, usually port 587
+    EMAIL_USE_SSL = env.bool("EMAIL_USE_SSL", default=False)  # implicit SSL, usually port 465
+    # Empty by default: Mailpit in dev needs no auth. Real SMTP providers require both.
+    EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
