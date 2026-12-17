@@ -8,7 +8,7 @@
   <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Оплата</span></nav>
   <div class="panel" style="max-width:36rem">
     <h1 class="h2">Оплата заказа {{ order.number }}</h1>
-    <p>К оплате {{ order.total|rub }}. Письмо со ссылкой на PDF уйдёт на {{ order.email }}.</p>
+    <p>К оплате {{ order.total|rub }}. После оплаты файл будет доступен на следующей странице. Сохраните email и номер заказа — они пригодятся, если страница будет закрыта.</p>
     <p class="muted">Это тестовая оплата стенда: деньги не списываются. Нажмите кнопку, и заказ станет оплаченным.</p>
     <form method="post">
       {% csrf_token %}

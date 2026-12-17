@@ -95,7 +95,7 @@ class TestDonePage:
         body = response.content.decode()
         assert "Файлов для скачивания пока нет" in body
         assert "Ваши файлы" not in body
-        assert order.email in body
+        assert reverse("orders:lookup") in body
 
     def test_done_page_shows_waiting_state_when_files_not_ready(self, client):
         order = paid_order(ProductFactory())
