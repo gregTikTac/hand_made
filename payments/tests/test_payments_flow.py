@@ -87,6 +87,20 @@ def test_mock_pay_button_sends_the_letter_once(client):
     assert Payment.objects.get().status == Payment.Status.SUCCEEDED
 
 
+def test_mock_pay_creates_download_links(client):
+    product = sellable()
+    add(client, product)
+    checkout(client, product, product.base_price)
+    client.post(reverse("payments:pay"), {"action": "pay"})
+    order = Order.objects.get()
+    assert order.status == Order.Status.FULFILLED
+    from delivery.models import DownloadLink
+
+    links = DownloadLink.objects.filter(order_item__order=order)
+    assert links.exists()
+    assert order.emails.filter(status="sent").exists()
+
+
 def test_mock_cancel_does_not_send_a_letter(client):
     product = ProductFactory()
     add(client, product)
