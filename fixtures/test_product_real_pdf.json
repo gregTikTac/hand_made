@@ -1,0 +1,32 @@
+[
+{
+  "model": "catalog.product",
+  "pk": 172,
+  "fields": {
+    "title": "Тестовый мастер-класс 1 ₽ (реальный PDF)",
+    "slug": "test-masterklass-real-pdf",
+    "short_description": "",
+    "description": "",
+    "base_price": 100,
+    "compare_price": null,
+    "is_combo": false,
+    "status": "published",
+    "height_cm": null,
+    "length_cm": null,
+    "construction": "",
+    "clothing_included": false,
+    "videos_count": 0,
+    "materials_image": "",
+    "materials_image_width": null,
+    "materials_image_height": null,
+    "pdf_file": "pdf/4786b9acb93a4d6d94cf6d6983caa31e.pdf",
+    "sort_order": 0,
+    "popularity": 0,
+    "seo_title": "",
+    "seo_description": "",
+    "created_at": "2026-12-17T21:32:37.476Z",
+    "updated_at": "2026-12-17T21:34:41.155Z",
+    "categories": []
+  }
+}
+]
