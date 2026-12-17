@@ -8,6 +8,7 @@
     <li><a href="{{ link.url }}">{{ link.label }}</a></li>
     {% endfor %}
   </ul>
+  <p>Если письмо потеряется, откройте <a href="{{ site_url }}{% url 'orders:lookup' %}">страницу «Найти мой заказ»</a>.</p>
   <p>— {{ site_name }}</p>
 </body>
 </html>

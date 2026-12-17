@@ -8,7 +8,7 @@ from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from delivery.models import DownloadLink
-from delivery.services import hash_token, resend_to_email
+from delivery.services import hash_token, resend_to_email, unsign_page_link
 
 
 def _client_ip(request):
@@ -31,6 +31,8 @@ def download(request, token: str):
     if getattr(request, "limited", False):
         return render(request, "delivery/download.html", {"state": "limited"}, status=429)
     link = DownloadLink.objects.filter(token_hash=hash_token(token)).first()
+    if link is None:
+        link = unsign_page_link(token)
     now = timezone.now()
     if link is None or link.revoked or link.expires_at <= now:
         return render(request, "delivery/download.html", {"state": "dead"}, status=404)

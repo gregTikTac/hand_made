@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}Найти мой заказ — {{ SITE_NAME }}{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-bottom:var(--space-16)">
+  <nav class="breadcrumbs" aria-label="Хлебные крошки"><a href="{% url 'home' %}">Главная</a><span aria-hidden="true">/</span><span>Мой заказ</span></nav>
+  <div class="panel" style="max-width:36rem">
+    <h1 class="h2">Найти мой заказ</h1>
+    <p class="muted">Если вы закрыли страницу после оплаты или письмо не дошло, введите email и номер заказа. Если заказ найден, здесь появятся ссылки на файлы.</p>
+
+    {% if rate_limited %}
+    <div class="message message--error">Слишком много попыток. Пожалуйста, попробуйте позже.</div>
+    {% endif %}
+
+    <form method="post" action="{% url 'orders:lookup' %}">
+      {% csrf_token %}
+      <div class="field">
+        <label for="id_email">Email</label>
+        <input type="email" name="email" id="id_email" required autocomplete="email" value="{{ request.POST.email|default:'' }}">
+      </div>
+      <div class="field">
+        <label for="id_number">Номер заказа</label>
+        <input type="text" name="number" id="id_number" required value="{{ request.POST.number|default:'' }}">
+      </div>
+      <button type="submit" class="btn btn--primary">Найти файлы</button>
+    </form>
+
+    {% if form_submitted and not rate_limited %}
+      {% if links %}
+      <div class="panel panel--accent" style="margin-top:var(--space-6)">
+        <h2 class="h4">Ваши файлы</h2>
+        <ul class="list-plain">
+          {% for link in links %}
+          <li style="margin:var(--space-3) 0">
+            <a class="btn btn--primary" href="{{ link.url }}" download>Скачать {{ link.label }}</a>
+          </li>
+          {% endfor %}
+        </ul>
+        <p class="muted small">Ссылка действует 30 дней, скачать файл можно 5 раз.</p>
+      </div>
+      {% else %}
+      <p class="muted" style="margin-top:var(--space-4)">Если заказ найден, но файлы ещё не готовы (предзаказ), вы получите письмо, когда мастер-класс станет доступен. Проверьте правильность email и номера заказа.</p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

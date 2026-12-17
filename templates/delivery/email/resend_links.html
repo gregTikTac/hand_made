@@ -8,6 +8,7 @@
     <li><a href="{{ link.url }}">{{ link.label }}</a></li>
     {% endfor %}
   </ul>
+  <p>Также ссылки всегда доступны на <a href="{{ site_url }}{% url 'orders:lookup' %}">странице «Найти мой заказ»</a>.</p>
   <p>— {{ site_name }}</p>
 </body>
 </html>

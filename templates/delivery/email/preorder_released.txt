@@ -7,4 +7,6 @@
 {{ link.url }}
 {% endfor %}
 
+Если письмо потеряется, откройте страницу «Найти мой заказ»:
+{{ site_url }}{% url 'orders:lookup' %}
 — {{ site_name }}

@@ -10,4 +10,5 @@ urlpatterns = [
     path("cart/remove/<int:product_id>/", views.remove, name="remove"),
     path("cart/checkout/", views.checkout, name="checkout"),
     path("cart/done/", views.done, name="done"),
+    path("orders/lookup/", views.lookup, name="lookup"),
 ]

@@ -7,4 +7,6 @@
 {{ link.url }}
 {% endfor %}
 
+Также ссылки всегда доступны на странице «Найти мой заказ»:
+{{ site_url }}{% url 'orders:lookup' %}
 — {{ site_name }}

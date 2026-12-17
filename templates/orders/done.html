@@ -9,8 +9,25 @@
   <div class="panel" style="max-width:36rem">
     {% if is_paid %}
     <h1 class="h2">Заказ {{ order.number }} оплачен</h1>
-    <p>Письмо со ссылкой на PDF уходит на {{ order.email }}. К оплате было {{ order.total|rub }}.</p>
-    <p class="muted">Если письма нет, проверьте папку «Спам» или откройте «Не пришло письмо?» и укажите этот же адрес. Ссылка живёт 30 дней, скачать файл можно 5 раз.</p>
+    <p>К оплате было {{ order.total|rub }}. Письмо со ссылкой также уходит на {{ order.email }}.</p>
+    {% if links %}
+    <div class="panel panel--accent" style="margin:var(--space-6) 0">
+      <h2 class="h4">Ваши файлы</h2>
+      <ul class="list-plain">
+        {% for link in links %}
+        <li style="margin:var(--space-3) 0">
+          <a class="btn btn--primary" href="{{ link.url }}" download>Скачать {{ link.label }}</a>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="muted small">Ссылка действует 30 дней, скачать файл можно 5 раз. Если ссылка не открывается, проверьте папку «Спам» или <a href="{% url 'orders:lookup' %}">найдите заказ здесь</a>.</p>
+    </div>
+    {% elif files_ready %}
+    <p>Файлов для скачивания пока нет — возможно, вы оформили предзаказ. Как только мастер-класс будет готов, ссылка придёт на {{ order.email }}.</p>
+    {% else %}
+    <p>Файлы готовятся. Страница обновится автоматически через несколько секунд.</p>
+    <meta http-equiv="refresh" content="5">
+    {% endif %}
     {% elif is_waiting %}
     <h1 class="h2">Ждём подтверждения оплаты</h1>
     <p>Заказ {{ order.number }}. Банк ещё не подтвердил платёж. Обычно это занимает меньше минуты, страница обновится сама.</p>

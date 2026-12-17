@@ -1,12 +1,15 @@
 """Cart and guest checkout. Payment starts in stage 4; here the order is only created."""
 
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django_ratelimit.decorators import ratelimit
 
+from catalog.files import source_pdfs
 from catalog.models import Product
+from delivery.services import get_active_links, links_for_order, signed_urls
 from orders import cart
 from orders.forms import CheckoutForm
+from orders.models import Order
 from orders.selectors import load_cart
 from orders.services import PriceChangedError, parse_seen, place_order, prices_match, seen_token
 
@@ -141,8 +144,8 @@ def done(request):
 
     The webhook may be late or missing, so a still-unpaid order is checked against the
     provider right here (same safe path as the webhook: status comes from the API).
+    Paid orders also show download links when the files are ready.
     """
-    from orders.models import Order
     from payments.services import sync_order_payments
 
     order_id = request.session.get(LAST_ORDER_SESSION_KEY)
@@ -157,6 +160,17 @@ def done(request):
         Order.Status.FULFILLED,
         Order.Status.AWAITING_RELEASE,
     }
+    links = []
+    files_ready = False
+    if order.status in paid_states:
+        has_files = any(source_pdfs(item.product) for item in order.items.select_related("product"))
+        active = get_active_links(order)
+        if active.exists():
+            links = signed_urls(active)
+            files_ready = True
+        elif not has_files:
+            files_ready = True  # preorder: no files yet, nothing to download
+
     return render(
         request,
         "orders/done.html",
@@ -164,5 +178,47 @@ def done(request):
             "order": order,
             "is_paid": order.status in paid_states,
             "is_waiting": order.status in {Order.Status.CREATED, Order.Status.PENDING},
+            "links": links,
+            "files_ready": files_ready,
+        },
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@ratelimit(key="ip", rate="5/h", method="POST", block=False)
+def lookup(request):
+    """Recover purchase links with order number and email. No hint whether the order exists."""
+    links = []
+    rate_limited = False
+    form_submitted = False
+    if request.method == "POST":
+        form_submitted = True
+        if getattr(request, "limited", False):
+            rate_limited = True
+        else:
+            email = (request.POST.get("email") or "").strip()
+            number = (request.POST.get("number") or "").strip()
+            order = (
+                Order.objects.filter(
+                    number=number,
+                    email__iexact=email,
+                    status__in={
+                        Order.Status.PAID,
+                        Order.Status.FULFILLED,
+                        Order.Status.AWAITING_RELEASE,
+                    },
+                )
+                .prefetch_related("items__product")
+                .first()
+            )
+            if order is not None:
+                links = links_for_order(order, reset=False)
+    return render(
+        request,
+        "orders/lookup.html",
+        {
+            "links": links,
+            "rate_limited": rate_limited,
+            "form_submitted": form_submitted,
         },
     )
