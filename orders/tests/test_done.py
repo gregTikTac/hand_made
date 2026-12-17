@@ -97,9 +97,9 @@ class TestDonePage:
         assert "Ваши файлы" not in body
         assert reverse("orders:lookup") in body
 
-    def test_done_page_shows_waiting_state_when_files_not_ready(self, client):
+    def test_done_page_creates_links_on_load_when_worker_has_not_run(self, client):
         order = paid_order(ProductFactory())
-        # Do not generate links: done page should show the "preparing" state.
+        # Do not generate links beforehand: done page should create them on load.
         session = client.session
         session[LAST_ORDER_KEY] = str(order.pk)
         session.save()
@@ -107,8 +107,8 @@ class TestDonePage:
         response = client.get(reverse("orders:done"))
         assert response.status_code == 200
         body = response.content.decode()
-        assert "Файлы готовятся" in body
-        assert 'http-equiv="refresh"' in body
+        assert "Ваши файлы" in body
+        assert "Скачать" in body
 
 
 class TestLookupPage:

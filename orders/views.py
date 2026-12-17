@@ -172,7 +172,17 @@ def done(request):
         if active.exists():
             links = signed_urls(active)
             files_ready = True
-        elif not has_files:
+        elif has_files:
+            # If the worker has not finished yet, create the links here so the customer
+            # sees the download button immediately. The Celery task is idempotent.
+            try:
+                links = links_for_order(order)
+            except Exception:
+                logger.exception("done: failed to build links for order %s", order.number)
+                links = []
+            if links:
+                files_ready = True
+        else:
             files_ready = True  # preorder: no files yet, nothing to download
 
     return render(
