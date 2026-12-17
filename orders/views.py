@@ -1,5 +1,7 @@
 """Cart and guest checkout. Payment starts in stage 4; here the order is only created."""
 
+import logging
+
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 from django_ratelimit.decorators import ratelimit
@@ -12,6 +14,8 @@ from orders.forms import CheckoutForm
 from orders.models import Order
 from orders.selectors import load_cart
 from orders.services import PriceChangedError, parse_seen, place_order, prices_match, seen_token
+
+logger = logging.getLogger(__name__)
 
 LAST_ORDER_SESSION_KEY = "last_order_id"
 
@@ -212,7 +216,11 @@ def lookup(request):
                 .first()
             )
             if order is not None:
-                links = links_for_order(order, reset=False)
+                try:
+                    links = links_for_order(order, reset=False)
+                except Exception:
+                    logger.exception("lookup: failed to build links for order %s", order.number)
+                    links = []
     return render(
         request,
         "orders/lookup.html",
